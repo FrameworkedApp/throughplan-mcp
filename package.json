@@ -1,0 +1,43 @@
+{
+  "name": "@throughplan/mcp",
+  "version": "1.1.0",
+  "description": "ThroughPlan Local MCP: your own AI agent reads your ThroughPlan planner and proposes changes.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "throughplan-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FrameworkedApp/throughplan-mcp.git"
+  },
+  "homepage": "https://throughplan.tech/connect",
+  "bugs": {
+    "url": "https://github.com/FrameworkedApp/throughplan-mcp/issues"
+  },
+  "mcpName": "tech.throughplan/mcp",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node build.mjs --shared vendor/shared/agent-tools/index.ts --outdir dist && node --input-type=module -e \"import { renameSync } from 'node:fs'; renameSync('dist/NOTICE', 'NOTICE')\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7",
+    "temporal-polyfill": "1.0.6",
+    "esbuild": "0.28.2",
+    "vitest": "5.1.0",
+    "@types/node": "26.6.6",
+    "typescript": "6.0.3"
+  }
+}

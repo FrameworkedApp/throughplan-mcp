@@ -1,0 +1,84 @@
+name: Door release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.digest.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - name: Verify tag and main ancestry before installing
+        run: |
+          set -euo pipefail
+          version="$(node -p "JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version")"
+          test "$GITHUB_REF" = "refs/tags/v$version"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Record bundle digest and pack list
+        id: digest
+        run: |
+          set -euo pipefail
+          digest="$(sha256sum dist/index.js | cut -d ' ' -f 1)"
+          printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+          printf 'dist/index.js SHA-256: `%s`\n\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
+          npm pack --dry-run --json --ignore-scripts >pack-list.json
+          cat pack-list.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: door-${{ github.sha }}
+          path: |
+            dist/
+            NOTICE
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: door-${{ github.sha }}
+          path: .
+      - name: Verify the approved digest and exact packed files
+        env:
+          EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          actual="$(sha256sum dist/index.js | cut -d ' ' -f 1)"
+          test "$actual" = "$EXPECTED_DIGEST"
+          npm pack --dry-run --json --ignore-scripts >pack-list.json
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
+          const packs = JSON.parse(readFileSync('pack-list.json', 'utf8'));
+          assert.equal(packs.length, 1);
+          assert.deepEqual(packs[0].files.map(file => file.path).sort(), ['LICENSE', 'NOTICE', 'README.md', 'dist/index.js', 'package.json']);
+          JS
+      - name: Publish the approved artifact
+        run: npm publish --ignore-scripts

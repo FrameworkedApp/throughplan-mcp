@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "tech.throughplan/mcp",
+  "description": "ThroughPlan Local MCP: your agent reads your planner and proposes changes you approve in the app.",
+  "repository": {
+    "url": "https://github.com/FrameworkedApp/throughplan-mcp",
+    "source": "github"
+  },
+  "version": "1.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@throughplan/mcp",
+      "version": "1.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "THROUGHPLAN_TOKEN",
+          "description": "Your ThroughPlan Local MCP token. On macOS, the Keychain can supply it instead.",
+          "isSecret": true,
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}
